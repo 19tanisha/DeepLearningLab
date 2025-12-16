@@ -12,9 +12,10 @@ from moviepy.editor import VideoFileClip, AudioFileClip
 # CONFIG
 #########################################
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
-MODEL_PATH = "./model.pth"
-AUDIO_FOLDER = "./data/audio"
-TMP_FOLDER = "./tmp"
+PROJ_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MODEL_PATH = os.path.join(PROJ_DIR, "model.pth")
+AUDIO_FOLDER = os.path.join(PROJ_DIR, "data", "audio")
+TMP_FOLDER = os.path.join(PROJ_DIR, "tmp")
 os.makedirs(TMP_FOLDER, exist_ok=True)
 
 #########################################
@@ -95,6 +96,27 @@ def merge_video_audio(video_path, audio_path, output):
 
 
 #########################################
+# LOAD MODEL
+#########################################
+@st.cache_resource
+def load_trained_model():
+    try:
+        d_v = 512  # For ViT-B-32
+        d_a = 40   # For MFCCs
+        model = MatchingModel(d_v, d_a)
+        model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
+        model.to(DEVICE)
+        model.eval()
+        return model
+    except FileNotFoundError:
+        st.error(f"Model file not found at {MODEL_PATH}. Please run `src/train_model.py` to train and save the model.")
+        st.stop()
+    except Exception as e:
+        st.error(f"An error occurred while loading the model: {e}")
+        st.stop()
+
+
+#########################################
 # STREAMLIT UI
 #########################################
 st.title("🎬 Video–Music Recommender AI")
@@ -107,6 +129,8 @@ Upload a video, and the AI will:
 4. Generate a final merged MP4
 """)
 
+model_trained = load_trained_model()
+
 uploaded_video = st.file_uploader("📹 Upload a MP4 video", type=["mp4"])
 
 if uploaded_video:
@@ -118,42 +142,42 @@ if uploaded_video:
 
     # Extract video features
     st.info("Extracting video embeddings...")
-    v_emb = extract_video_embedding(tmp_video_path)
+    try:
+        with st.spinner("Analyzing video..."):
+            v_emb = extract_video_embedding(tmp_video_path)
+    except Exception as e:
+        st.error(f"An error occurred during video feature extraction: {e}")
+        st.stop()
 
     # Load songs from folder
     song_names = [f for f in os.listdir(AUDIO_FOLDER) if f.endswith((".mp3", ".wav"))]
 
-    audio_emb_list = []
-    views = {}
-
-    model_trained = None
-
-    # Load model once
-    if model_trained is None:
-        st.info("Loading trained model...")
-        d_v = len(v_emb)
-        d_a = 40
-        model_trained = MatchingModel(d_v, d_a)
-        model_trained.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
-        model_trained.to(DEVICE)
-        model_trained.eval()
+    if not song_names:
+        st.warning(f"No audio files found in {AUDIO_FOLDER}. Please add some .mp3 or .wav files.")
+        st.stop()
 
     scores = []
 
     st.subheader("🎧 Audio candidates:")
     for song in song_names:
-        audio_path = os.path.join(AUDIO_FOLDER, song)
-        emb = extract_audio_embedding(audio_path)
-        audio_emb_list.append(emb)
+        try:
+            audio_path = os.path.join(AUDIO_FOLDER, song)
+            emb = extract_audio_embedding(audio_path)
 
-        # infer score
-        with torch.no_grad():
-            v = torch.FloatTensor(v_emb).unsqueeze(0).to(DEVICE)
-            a = torch.FloatTensor(emb).unsqueeze(0).to(DEVICE)
-            score = model_trained(v, a).item()
+            # infer score
+            with torch.no_grad():
+                v = torch.FloatTensor(v_emb).unsqueeze(0).to(DEVICE)
+                a = torch.FloatTensor(emb).unsqueeze(0).to(DEVICE)
+                score = model_trained(v, a).item()
 
-        scores.append(score)
-        st.write(f"**{song}** → Score: `{score:.3f}`")
+            scores.append(score)
+            st.write(f"**{song}** → Score: `{score:.3f}`")
+        except Exception as e:
+            st.warning(f"Could not process and score '{song}': {e}")
+
+    if not scores:
+        st.error("Could not score any of the audio files.")
+        st.stop()
 
     # Top result
     best_idx = int(np.argmax(scores))
@@ -163,7 +187,11 @@ if uploaded_video:
 
     # Generate the final combined video
     if st.button("▶ Generate Final Video"):
-        out_path = os.path.join(TMP_FOLDER, f"final_{uploaded_video.name}")
-        merge_video_audio(tmp_video_path, os.path.join(AUDIO_FOLDER, best_song), out_path)
-        st.video(out_path)
-        st.download_button("⬇️ Download Final Video", open(out_path, "rb"), file_name="final_output.mp4")
+        try:
+            out_path = os.path.join(TMP_FOLDER, f"final_{uploaded_video.name}")
+            with st.spinner("Generating final video... this may take a moment."):
+                merge_video_audio(tmp_video_path, os.path.join(AUDIO_FOLDER, best_song), out_path)
+            st.video(out_path)
+            st.download_button("⬇️ Download Final Video", open(out_path, "rb"), file_name="final_output.mp4")
+        except Exception as e:
+            st.error(f"An error occurred while generating the final video: {e}")

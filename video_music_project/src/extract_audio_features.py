@@ -11,12 +11,25 @@ def extract_audio_features(path):
     return np.mean(mel, axis=1)
 
 if __name__ == "__main__":
-    input_folder = "./data/audio"
-    output_folder = "./data/features/audio"
+    PROJ_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    input_folder = os.path.join(PROJ_DIR, "data", "audio")
+    output_folder = os.path.join(PROJ_DIR, "data", "features", "audio")
+
     os.makedirs(output_folder, exist_ok=True)
 
-    for f in os.listdir(input_folder):
-        if f.endswith(".mp3") or f.endswith(".wav"):
-            print("Processing:", f)
-            emb = extract_audio_features(os.path.join(input_folder, f))
-            np.save(os.path.join(output_folder, f.replace(".mp3", ".npy").replace(".wav", ".npy")), emb)
+    for filename in tqdm(os.listdir(input_folder)):
+        if filename.endswith(".mp3") or filename.endswith(".wav"):
+            try:
+                input_path = os.path.join(input_folder, filename)
+                output_path = os.path.join(output_folder, os.path.splitext(filename)[0] + ".npy")
+
+                y, sr = librosa.load(input_path, sr=22050)
+                mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=40)
+                
+                np.save(output_path, mfcc)
+                print(f"Extracted features for {filename} and saved to {output_path}")
+            except Exception as e:
+                print(f"Error processing {filename}: {e}")
+
+if __name__ == '__main__':
+    main()

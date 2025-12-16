@@ -4,6 +4,7 @@ from torch import nn
 from torch.utils.data import Dataset, DataLoader
 import glob
 from sklearn.model_selection import train_test_split
+import os
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -47,18 +48,23 @@ def load_pairs():
     # For now — dummy manual labels
     # Format: (video.npy, audio.npy, score)
     
+    PROJ_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    
     # >>> YOU fill this later <<<
     # e.g. 3 = good match, 1 = bad
     pairs = [
-        ("video1.npy", "Mayya mayya.npy", 5),
-        ("video2.npy", "sahiba karoke.npy", 2),
-        ("video2.npy", "Mayya mayya.npy", 4),
+        ("video1.npy", "maha-ganapati-mool-mantra-264225.npy", 5),
+        ("video2.npy", "sahiba karoke.npy", 3),
+        ("video2.npy", "Mayya mayya.npy", 3),
+        ("k4yXQkG2s1E.npy", "Mayya mayya.npy", 4),
+        ("k4yXQkG2s1E.npy", "maha-ganapati-mool-mantra-264225.npy", 1),
+        ("video1.npy", "Mayya mayya.npy", 1),
     ]
 
     data = []
     for vfile, sfile, score in pairs:
-        v = np.load(f"./data/features/videos/{vfile}")
-        s = np.load(f"./data/features/audio/{sfile}")
+        v = np.load(os.path.join(PROJ_DIR, "data", "features", "videos", vfile))
+        s = np.load(os.path.join(PROJ_DIR, "data", "features", "audio", sfile))
         data.append((v, s, float(score)))
 
     return data
@@ -95,5 +101,33 @@ if __name__ == "__main__":
             optimizer.step()
 
         print("Epoch", epoch, "loss:", loss.item())
-
+        
     torch.save(model.state_dict(), "model.pth")
+
+    # # Create dummy manual labels
+    # labels = torch.FloatTensor([1, 0, 1, 0, 1, 0, 1, 0, 1, 0])  # Example labels
+
+    # # Train the model
+    # model = MatchingModel(d_v=embs_v[0].shape[0], d_a=embs_a[0].shape[0])
+    # criterion = torch.nn.BCEWithLogitsLoss()
+    # optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
+
+    # for epoch in range(100):
+    #     for i in range(len(dataset)):
+    #         v, a, label = dataset[i]
+    #         optimizer.zero_grad()
+    #         output = model(v.unsqueeze(0), a.unsqueeze(0))
+    #         loss = criterion(output.squeeze(), label)
+    #         loss.backward()
+    #         optimizer.step()
+    #     if (epoch + 1) % 10 == 0:
+    #         print(f"Epoch {epoch+1}, Loss: {loss.item()}")
+
+    # # Save the model
+    # output_model_path = os.path.join(PROJ_DIR, "model.pth")
+    # os.makedirs(os.path.dirname(output_model_path), exist_ok=True)
+    # torch.save(model.state_dict(), output_model_path)
+    # print(f"Model saved to {output_model_path}")
+
+# if __name__ == '__main__':
+#     main()

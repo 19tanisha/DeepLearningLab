@@ -1,3 +1,4 @@
+import os
 from moviepy.editor import VideoFileClip, AudioFileClip
 
 def merge(video_path, song_path, output="final.mp4"):
@@ -18,8 +19,9 @@ def merge(video_path, song_path, output="final.mp4"):
 
 if __name__ == "__main__":
     # CHANGE THESE 3 LINES WITH YOUR FILE NAMES
-    video_path = "./data/videos/video1.mp4"
-    song_path  = "./data/audio/Mayya mayya.mp3"
-    output     = "output_video.mp4"
+    PROJ_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    video_path = os.path.join(PROJ_DIR, "data", "videos", "video1.mp4")
+    song_path  = os.path.join(PROJ_DIR, "data", "audio", "Mayya mayya.mp3")
+    output     = os.path.join(PROJ_DIR, "output_video.mp4")
 
     merge(video_path, song_path, output)

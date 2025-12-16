@@ -1,0 +1,10 @@
+streamlit
+numpy
+torch
+librosa
+open-clip-torch
+opencv-python
+Pillow
+moviepy
+tqdm
+scikit-learn

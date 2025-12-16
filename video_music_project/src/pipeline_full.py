@@ -11,12 +11,13 @@ import open_clip
 # CONFIG
 #####################################
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
-MODEL_PATH = "./model.pth"
+PROJ_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MODEL_PATH = os.path.join(PROJ_DIR, "model.pth")
 
-VIDEO_FOLDER = "./data/videos"
-AUDIO_FOLDER = "./data/audio"
-FEATURE_VID_FOLDER = "./data/features/videos"
-FEATURE_AUD_FOLDER = "./data/features/audio"
+VIDEO_FOLDER = os.path.join(PROJ_DIR, "data", "videos")
+AUDIO_FOLDER = os.path.join(PROJ_DIR, "data", "audio")
+FEATURE_VID_FOLDER = os.path.join(PROJ_DIR, "data", "features", "videos")
+FEATURE_AUD_FOLDER = os.path.join(PROJ_DIR, "data", "features", "audio")
 
 
 ############################################################

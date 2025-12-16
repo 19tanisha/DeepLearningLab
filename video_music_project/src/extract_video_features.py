@@ -50,13 +50,27 @@ def extract_video_embedding(video_path, sample_rate=1):
     
     return np.mean(np.vstack(embeddings), axis=0)
 
-if __name__ == "__main__":
-    input_folder = "./data/videos"
-    output_folder = "./data/features/videos"
+def main():
+    PROJ_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    input_folder = os.path.join(PROJ_DIR, "data", "videos")
+    output_folder = os.path.join(PROJ_DIR, "data", "features", "videos")
+
     os.makedirs(output_folder, exist_ok=True)
 
-    for f in os.listdir(input_folder):
-        if f.endswith(".mp4"):
-            print("Processing:", f)
-            emb = extract_video_embedding(os.path.join(input_folder, f))
-            np.save(os.path.join(output_folder, f.replace(".mp4", ".npy")), emb)
+    model, preprocess = load_clip_model()
+
+    for filename in tqdm(os.listdir(input_folder)):
+        if filename.endswith(".mp4"):
+            try:
+                input_path = os.path.join(input_folder, filename)
+                output_path = os.path.join(output_folder, os.path.splitext(filename)[0] + ".npy")
+
+                embeddings = extract_video_features(input_path, model, preprocess)
+                
+                np.save(output_path, embeddings)
+                print(f"Extracted features for {filename} and saved to {output_path}")
+            except Exception as e:
+                print(f"Error processing {filename}: {e}")
+
+if __name__ == '__main__':
+    main()
